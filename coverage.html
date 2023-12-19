@@ -1,0 +1,1829 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>go-vermock: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/Versent/go-vermock/call.go (95.0%)</option>
+				
+				<option value="file1">github.com/Versent/go-vermock/cmd/vermockgen/main.go (100.0%)</option>
+				
+				<option value="file2">github.com/Versent/go-vermock/delegate.go (100.0%)</option>
+				
+				<option value="file3">github.com/Versent/go-vermock/helpers.go (41.3%)</option>
+				
+				<option value="file4">github.com/Versent/go-vermock/internal/cmd/vermockgen/gen.go (73.8%)</option>
+				
+				<option value="file5">github.com/Versent/go-vermock/internal/cmd/vermockgen/helpers.go (100.0%)</option>
+				
+				<option value="file6">github.com/Versent/go-vermock/internal/mock/generate.go (76.9%)</option>
+				
+				<option value="file7">github.com/Versent/go-vermock/internal/mock/parse.go (92.9%)</option>
+				
+				<option value="file8">github.com/Versent/go-vermock/mock.go (82.9%)</option>
+				
+				<option value="file9">github.com/Versent/go-vermock/ordered.go (88.9%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package vermock
+
+import (
+        "errors"
+        "fmt"
+        "reflect"
+        "testing"
+)
+
+// Callable defines an interface for delegates to call test functions.
+type Callable interface {
+        Call(testing.TB, CallCount, []reflect.Value) []reflect.Value
+}
+
+// MultiCallable defines an interface for Callable objects that can be called
+// multiple times.
+type MultiCallable interface {
+        MultiCallable() bool
+}
+
+// Callables is a slice of Callable objects.
+type Callables []Callable
+
+// Len returns the number of Callables in the slice.
+func (c Callables) Len() int <span class="cov8" title="1">{
+        return len(c)
+}</span>
+
+// Cap returns the capacity of the slice of Callables.
+func (c Callables) Cap() int <span class="cov0" title="0">{
+        return cap(c)
+}</span>
+
+// Append adds one or more Callables to the slice.
+func (c Callables) Append(callable ...Callable) Callables <span class="cov8" title="1">{
+        return append(c, callable...)
+}</span>
+
+// Call invokes the Callable at the given index with the given arguments.
+// Panics if the index is out of range and the last Callable is not a
+// MultiCallable.
+func (c Callables) Call(t testing.TB, index CallCount, in []reflect.Value) []reflect.Value <span class="cov8" title="1">{
+        if int(index) &lt; len(c) </span><span class="cov8" title="1">{
+                return c[index].Call(t, index, in)
+        }</span>
+        <span class="cov8" title="1">if c.MultiCallable() </span><span class="cov8" title="1">{
+                return c[len(c)-1].Call(t, index, in)
+        }</span>
+        <span class="cov0" title="0">panic(fmt.Sprintf("Callables.Call: index out of range [%d] with length %d", index, len(c)))</span>
+}
+
+// MultiCallable returns true if the last Callable in the slice is a
+// MultiCallable.
+func (c Callables) MultiCallable() bool <span class="cov8" title="1">{
+        if len(c) == 0 </span><span class="cov8" title="1">{
+                return false
+        }</span>
+        <span class="cov8" title="1">if m, ok := c[len(c)-1].(MultiCallable); ok </span><span class="cov8" title="1">{
+                return m.MultiCallable()
+        }</span>
+        <span class="cov0" title="0">return false</span>
+}
+
+// Value is a Callable that wraps a reflect.Value.
+type Value struct {
+        reflect.Value
+        ordered
+}
+
+// Call invokes the Callable with the given arguments.  If the Callable is variadic,
+// the last argument must be passed as a slice, otherwise this method panics.
+func (v Value) Call(t testing.TB, i CallCount, in []reflect.Value) []reflect.Value <span class="cov8" title="1">{
+        fn := v.Value
+        if fn.Kind() != reflect.Func </span><span class="cov0" title="0">{
+                panic(fmt.Sprintf("Value.Call: expected func, got %T", v))</span>
+        }
+        <span class="cov8" title="1">if fn.Type().NumIn() == len(in)+1 </span><span class="cov8" title="1">{
+                in = append([]reflect.Value{reflect.ValueOf(t)}, in...)
+        }</span>
+        <span class="cov8" title="1">if fn.Type().IsVariadic() </span><span class="cov8" title="1">{
+                return fn.CallSlice(in)
+        }</span> else<span class="cov8" title="1"> {
+                return fn.Call(in)
+        }</span>
+}
+
+// multi is a Callable that wraps a reflect.Value and implements MultiCallable.
+type multi Value
+
+// MultiCallable returns true.
+func (v multi) MultiCallable() bool <span class="cov8" title="1">{ return true }</span>
+
+// Call invokes the Callable with the given arguments.
+func (v multi) Call(t testing.TB, i CallCount, in []reflect.Value) []reflect.Value <span class="cov8" title="1">{
+        funcType := v.Value.Type()
+        if funcType.NumIn() &gt; 0 &amp;&amp; funcType.In(0) == reflect.TypeOf(i) ||
+                funcType.NumIn() &gt; 1 &amp;&amp; funcType.In(1) == reflect.TypeOf(i) </span><span class="cov8" title="1">{
+                in = append([]reflect.Value{reflect.ValueOf(i)}, in...)
+        }</span>
+        <span class="cov8" title="1">return Value(v).Call(t, i, in)</span>
+}
+
+// errType is the type of the error interface.
+var errType = reflect.TypeOf((*error)(nil)).Elem()
+
+// CallDelegate calls the next Callable of the Delegate with the given name and
+// given arguments.  If the delegate is variadic then the last argument must be
+// a slice, otherwise this function panics.  If the next Callable does not
+// exist or the last Callable is not MultiCallable, then the mock object will
+// be marked as failed.  In the case of a fail and if the delegate function
+// returns an error as its last return value, then the error will be set and
+// returned otherwise the function returns zero values for all of the return
+// values.
+func CallDelegate[T any](key *T, name string, outTypes []reflect.Type, in ...reflect.Value) (out []reflect.Value) <span class="cov8" title="1">{
+        mock := registry[key]
+        t := mock.TB
+        t.Helper()
+
+        delegate := delegateByName(mock, name)
+        delegate.Lock()
+        defer delegate.Unlock()
+
+        if int(delegate.callCount) &gt;= delegate.Len() &amp;&amp; !delegate.MultiCallable() </span><span class="cov8" title="1">{
+                msg := "unexpected call to " + name
+                t.Error(msg)
+                out = make([]reflect.Value, 0, len(outTypes))
+                for _, typ := range outTypes </span><span class="cov8" title="1">{
+                        out = append(out, reflect.Zero(typ))
+                }</span>
+                // set last out to error
+                <span class="cov8" title="1">if i := len(out) - 1; i &gt;= 0 &amp;&amp; outTypes[i].Implements(errType) </span><span class="cov8" title="1">{
+                        out[i] = reflect.ValueOf(errors.New(msg))
+                }</span>
+                <span class="cov8" title="1">return</span>
+        }
+
+        <span class="cov8" title="1">var (
+                fn Value
+                ok bool
+        )
+        if int(delegate.callCount) &lt; delegate.Len() </span><span class="cov8" title="1">{
+                fn, ok = delegate.Callables[delegate.callCount].(Value)
+        }</span> else<span class="cov8" title="1"> {
+                fn, ok = delegate.Callables[delegate.Len()-1].(Value)
+        }</span>
+
+        <span class="cov8" title="1">if fn.inOrder </span><span class="cov8" title="1">{
+                mock.ordinal++
+        }</span>
+
+        <span class="cov8" title="1">if ok &amp;&amp; fn.ordinal != mock.ordinal </span><span class="cov8" title="1">{
+                err := fmt.Sprintf("out of order call to %s: expected %d, got %d", name, fn.ordinal, mock.ordinal)
+                t.Error(err)
+        }</span>
+
+        <span class="cov8" title="1">t.Logf("call to %s: %d/%d", name, delegate.callCount, mock.ordinal)
+        defer func() </span><span class="cov8" title="1">{ delegate.callCount++ }</span>()
+        <span class="cov8" title="1">return delegate.Call(t, delegate.callCount, in)</span>
+}
+
+// toValues converts the given values to reflect.Values.
+func toValues(in ...any) (out []reflect.Value) <span class="cov8" title="1">{
+        out = make([]reflect.Value, len(in))
+        for i, v := range in </span><span class="cov8" title="1">{
+                out[i] = reflect.ValueOf(v)
+        }</span>
+        <span class="cov8" title="1">return</span>
+}
+
+// doCall calls the next Callable of the Delegate with the given name and given
+// arguments and sets the given out values to the return values of the Callable.
+// If the types of the return values do not match the types of the out values,
+// or if the number of return values does not match the number of out values,
+// then the last out value will be set to an error if it is assignable to an
+// error type otherwise this function will panic.
+func doCall[T any](key *T, name string, in []reflect.Value, out []reflect.Value) <span class="cov8" title="1">{
+        registry[key].Helper()
+        outTypes := make([]reflect.Type, len(out))
+        for i := range out </span><span class="cov8" title="1">{
+                outTypes[i] = out[i].Type().Elem()
+        }</span>
+        <span class="cov8" title="1">results := CallDelegate(key, name, outTypes, in...)
+        last := len(outTypes) - 1
+        var err error
+        if len(results) != len(outTypes) </span><span class="cov8" title="1">{
+                err = fmt.Errorf("unexpected number of results: expected %d, got %d", len(outTypes), len(results))
+        }</span>
+        <span class="cov8" title="1">for i := range out </span><span class="cov8" title="1">{
+                if err != nil </span><span class="cov8" title="1">{
+                        break</span>
+                }
+                <span class="cov8" title="1">if !results[i].IsZero() </span><span class="cov8" title="1">{
+                        if results[i].Type().AssignableTo(outTypes[i]) </span><span class="cov8" title="1">{
+                                out[i].Elem().Set(results[i])
+                        }</span> else<span class="cov8" title="1"> {
+                                err = fmt.Errorf("unexpected type %T for result parameter %T", results[i].Interface(), out[i].Interface())
+                        }</span>
+                }
+        }
+        <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
+                registry[key].Error(err)
+                t2 := outTypes[last]
+                if reflect.TypeOf(err).ConvertibleTo(t2) </span><span class="cov8" title="1">{
+                        out[last].Elem().Set(reflect.ValueOf(err).Convert(t2))
+                }</span> else<span class="cov8" title="1"> {
+                        panic(err)</span>
+                }
+        }
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package main
+
+import (
+        "context"
+        "flag"
+        "log"
+        "os"
+        "path/filepath"
+
+        "github.com/google/subcommands"
+
+        "github.com/Versent/go-vermock/internal/cmd/vermockgen"
+)
+
+func main() <span class="cov8" title="1">{
+        subcommands.Register(subcommands.CommandsCommand(), "")
+        subcommands.Register(subcommands.FlagsCommand(), "")
+        subcommands.Register(subcommands.HelpCommand(), "")
+        subcommands.Register(&amp;vermockgen.GenCmd{}, "")
+
+        // Initialize the default logger to log to stderr.
+        log.SetFlags(0)
+        log.SetPrefix(filepath.Base(os.Args[0]) + ": ")
+        log.SetOutput(os.Stderr)
+
+        ctx := context.Background()
+
+        allCmds := map[string]bool{}
+        subcommands.DefaultCommander.VisitCommands(func(_ *subcommands.CommandGroup, cmd subcommands.Command) </span><span class="cov8" title="1">{ allCmds[cmd.Name()] = true }</span>)
+        // Default to running the "gen" command.
+        <span class="cov8" title="1">if args := os.Args[1:]; len(args) == 0 || !allCmds[args[0]] </span><span class="cov8" title="1">{
+                f := flag.NewFlagSet("gen", flag.ContinueOnError)
+                genCmd := vermockgen.NewGenCmd(nil, f)
+                f.Usage = func() </span><span class="cov8" title="1">{
+                        cdr := subcommands.DefaultCommander
+                        cdr.ExplainCommand(cdr.Error, genCmd)
+                }</span>
+                <span class="cov8" title="1">if f.Parse(args) != nil </span><span class="cov8" title="1">{
+                        os.Exit(int(subcommands.ExitUsageError))
+                }</span>
+                <span class="cov8" title="1">os.Exit(int(genCmd.Execute(ctx, f)))</span>
+        }
+        <span class="cov8" title="1">flag.Parse()
+        os.Exit(int(subcommands.Execute(ctx)))</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package vermock
+
+import "sync"
+
+type CallCount int
+
+// Delegate represents a function that is expected to be called.
+type Delegate struct {
+        sync.Mutex
+        Callables
+        callCount CallCount
+}
+
+// Append adds one or more callables to the delegate.
+func (d *Delegate) Append(callable ...Callable) Callables <span class="cov8" title="1">{
+        d.Lock()
+        defer d.Unlock()
+        d.Callables = d.Callables.Append(callable...)
+        return d.Callables
+}</span>
+
+// delegateByName retrieves or creates a Delegate for a given method name.  It
+// is safe to call from multiple goroutines.
+func delegateByName(mock *mock, name string) (delegate *Delegate) <span class="cov8" title="1">{
+        var ok bool
+        delegate, ok = mock.Delegates[name]
+        if !ok </span><span class="cov8" title="1">{
+                mock.Lock()
+                defer mock.Unlock()
+                delegate, ok = mock.Delegates[name]
+                if !ok </span><span class="cov8" title="1">{
+                        delegate = new(Delegate)
+                        mock.Delegates[name] = delegate
+                }</span>
+        }
+
+        <span class="cov8" title="1">return</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package vermock
+
+import "testing"
+
+// AssertExpectedCalls asserts that all expected callables of all delegates of
+// the given mocks were called.
+func AssertExpectedCalls(t testing.TB, mocks ...any) <span class="cov8" title="1">{
+        t.Helper()
+
+        for _, key := range mocks </span><span class="cov8" title="1">{
+                if key == nil </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">if mock, ok := key.(interface{ AssertExpectedCalls(testing.TB) }); ok </span><span class="cov0" title="0">{
+                        mock.AssertExpectedCalls(t)
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">mock, ok := registry[key]
+                if !ok </span><span class="cov0" title="0">{
+                        t.Fatalf("mock not found: %T", key)
+                }</span>
+
+                <span class="cov8" title="1">for name, delegate := range mock.Delegates </span><span class="cov8" title="1">{
+                        if count := delegate.callCount; int(count) &lt; delegate.Len() </span><span class="cov8" title="1">{
+                                if count == 0 </span><span class="cov0" title="0">{
+                                        t.Errorf("failed to make call to %s", name)
+                                }</span> else<span class="cov8" title="1"> if count == 1 </span><span class="cov8" title="1">{
+                                        t.Errorf("failed to make call to %s: only got one call", name)
+                                }</span> else<span class="cov0" title="0"> {
+                                        t.Errorf("failed to make call to %s: only got %d calls", name, count)
+                                }</span>
+                        }
+                }
+        }
+}
+
+// Call0 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return no result values, otherwise the will be marked as a fail and this
+// function will panic.
+func Call0[T any](key *T, name string, in ...any) <span class="cov8" title="1">{
+        registry[key].Helper()
+        CallDelegate(key, name, nil, toValues(in...)...)
+}</span>
+
+// Call1 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return one result value, otherwise the will be marked as a fail and this
+// function will return an error when T1 is assignable to an error type, or
+// this function will panic.
+func Call1[T1, T any](key *T, name string, in ...any) (v T1) <span class="cov8" title="1">{
+        registry[key].Helper()
+        doCall(key, name, toValues(in...), toValues(&amp;v))
+        return
+}</span>
+
+// Call2 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return two result values, otherwise the will be marked as a fail and this
+// function will return an error when T2 is assignable to an error type, or
+// this function will panic.
+func Call2[T1, T2, T any](key *T, name string, in ...any) (v1 T1, v2 T2) <span class="cov8" title="1">{
+        registry[key].Helper()
+        doCall(key, name, toValues(in...), toValues(&amp;v1, &amp;v2))
+        return
+}</span>
+
+// Call3 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return three result values, otherwise the will be marked as a fail and
+// this function will return an error when T3 is assignable to an error type,
+// or this function will panic.
+func Call3[T1, T2, T3, T any](key *T, name string, in ...any) (v1 T1, v2 T2, v3 T3) <span class="cov0" title="0">{
+        registry[key].Helper()
+        doCall(key, name, toValues(in...), toValues(&amp;v1, &amp;v2, &amp;v3))
+        return
+}</span>
+
+// Call4 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return four result values, otherwise the will be marked as a fail and
+// this function will return an error when T4 is assignable to an error type,
+// or this function will panic.
+func Call4[T1, T2, T3, T4, T any](key *T, name string, in ...any) (v1 T1, v2 T2, v3 T3, v4 T4) <span class="cov0" title="0">{
+        registry[key].Helper()
+        doCall(key, name, toValues(in...), toValues(&amp;v1, &amp;v2, &amp;v3, &amp;v4))
+        return
+}</span>
+
+// Call5 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return 5 result values, otherwise the will be marked as a fail and this
+// function will return an error when T5 is assignable to an error type, or
+// this function will panic.
+func Call5[T1, T2, T3, T4, T5, T any](key *T, name string, in ...any) (v1 T1, v2 T2, v3 T3, v4 T4, v5 T5) <span class="cov0" title="0">{
+        registry[key].Helper()
+        doCall(key, name, toValues(in...), toValues(&amp;v1, &amp;v2, &amp;v3, &amp;v4, &amp;v5))
+        return
+}</span>
+
+// Call6 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return 6 result values, otherwise the will be marked as a fail and this
+// function will return an error when T6 is assignable to an error type, or
+// this function will panic.
+func Call6[T1, T2, T3, T4, T5, T6, T any](key *T, name string, in ...any) (v1 T1, v2 T2, v3 T3, v4 T4, v5 T5, v6 T6) <span class="cov0" title="0">{
+        registry[key].Helper()
+        doCall(key, name, toValues(in...), toValues(&amp;v1, &amp;v2, &amp;v3, &amp;v4, &amp;v5, &amp;v6))
+        return
+}</span>
+
+// Call7 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return 7 result values, otherwise the will be marked as a fail and this
+// function will return an error when T7 is assignable to an error type, or
+// this function will panic.
+func Call7[T1, T2, T3, T4, T5, T6, T7, T any](key *T, name string, in ...any) (v1 T1, v2 T2, v3 T3, v4 T4, v5 T5, v6 T6, v7 T7) <span class="cov0" title="0">{
+        registry[key].Helper()
+        doCall(key, name, toValues(in...), toValues(&amp;v1, &amp;v2, &amp;v3, &amp;v4, &amp;v5, &amp;v6, &amp;v7))
+        return
+}</span>
+
+// Call8 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return 8 result values, otherwise the will be marked as a fail and this
+// function will return an error when T8 is assignable to an error type, or
+// this function will panic.
+func Call8[T1, T2, T3, T4, T5, T6, T7, T8, T any](key *T, name string, in ...any) (v1 T1, v2 T2, v3 T3, v4 T4, v5 T5, v6 T6, v7 T7, v8 T8) <span class="cov0" title="0">{
+        registry[key].Helper()
+        doCall(key, name, toValues(in...), toValues(&amp;v1, &amp;v2, &amp;v3, &amp;v4, &amp;v5, &amp;v6, &amp;v7, &amp;v8))
+        return
+}</span>
+
+// Call9 calls the function of the given name for the given mock with the
+// given arguments.  If the function is variadic then the last argument must be
+// passed as a slice, otherwise this function panics.  The function is expected
+// to return 9 result values, otherwise the will be marked as a fail and this
+// function will return an error when T9 is assignable to an error type, or
+// this function will panic.
+func Call9[T1, T2, T3, T4, T5, T6, T7, T8, T9, T any](key *T, name string, in ...any) (v1 T1, v2 T2, v3 T3, v4 T4, v5 T5, v6 T6, v7 T7, v8 T8, v9 T9) <span class="cov0" title="0">{
+        registry[key].Helper()
+        doCall(key, name, toValues(in...), toValues(&amp;v1, &amp;v2, &amp;v3, &amp;v4, &amp;v5, &amp;v6, &amp;v7, &amp;v8, &amp;v9))
+        return
+}</span>
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package vermockgen
+
+import (
+        "context"
+        "flag"
+        "log"
+        "os"
+
+        "github.com/google/subcommands"
+
+        "github.com/Versent/go-vermock/internal/mock"
+)
+
+// packages returns the slice of packages to run vermockgen over based on f.
+// It defaults to ".".
+func packages(f *flag.FlagSet) []string <span class="cov8" title="1">{
+        pkgs := f.Args()
+        if len(pkgs) == 0 </span><span class="cov8" title="1">{
+                pkgs = []string{"."}
+        }</span>
+        <span class="cov8" title="1">return pkgs</span>
+}
+
+type GenCmd struct {
+        log            *log.Logger
+        headerFile     string
+        prefixFileName string
+        tags           string
+}
+
+func NewGenCmd(l *log.Logger, f *flag.FlagSet) *GenCmd <span class="cov8" title="1">{
+        cmd := &amp;GenCmd{log: l}
+        cmd.SetFlags(f)
+        return cmd
+}</span>
+
+func (*GenCmd) Name() string <span class="cov8" title="1">{ return "gen" }</span>
+func (*GenCmd) Synopsis() string <span class="cov8" title="1">{
+        return "generate the vermock_gen.go file for each package"
+}</span>
+func (*GenCmd) Usage() string <span class="cov8" title="1">{
+        return `gen [-header file] [-tags buildtags] [package ...]
+
+  Given one or more packages, gen creates vermock_gen.go files for each.
+
+  If no package is listed, it defaults to ".".
+
+`
+}</span>
+func (cmd *GenCmd) SetFlags(f *flag.FlagSet) <span class="cov8" title="1">{
+        if cmd.log == nil </span><span class="cov8" title="1">{
+                cmd.log = log.Default()
+        }</span>
+        <span class="cov8" title="1">f.StringVar(&amp;cmd.headerFile, "header", "", "path to file to insert as a header in vermock_gen.go")
+        f.StringVar(&amp;cmd.tags, "tags", "", "append build tags to the default vermockstub")</span>
+}
+
+func (cmd *GenCmd) Execute(ctx context.Context, f *flag.FlagSet, args ...any) subcommands.ExitStatus <span class="cov8" title="1">{
+        var opts mock.GenerateOptions
+        err := mock.WithArgs(
+                mock.WithEnv(os.Environ()),
+                mock.WithHeaderFile(cmd.headerFile),
+                mock.WithArgs(args...),
+                mock.WithWDFallback(),
+                mock.WithPrefixFileName(cmd.prefixFileName),
+                mock.WithTags(cmd.tags),
+        )(&amp;opts)
+        if err != nil </span><span class="cov0" title="0">{
+                cmd.log.Println(err)
+                return subcommands.ExitFailure
+        }</span>
+
+        <span class="cov8" title="1">outs, errs := mock.Generate(ctx, packages(f), opts)
+        if len(errs) &gt; 0 </span><span class="cov8" title="1">{
+                logErrors(cmd.log, errs...)
+                cmd.log.Println("generate failed")
+                return subcommands.ExitFailure
+        }</span>
+        <span class="cov8" title="1">if len(outs) == 0 </span><span class="cov0" title="0">{
+                return subcommands.ExitSuccess
+        }</span>
+        <span class="cov8" title="1">success := true
+        for _, out := range outs </span><span class="cov8" title="1">{
+                if len(out.Errs) &gt; 0 </span><span class="cov0" title="0">{
+                        logErrors(cmd.log, out.Errs...)
+                        cmd.log.Printf("%s: generate failed\n", out.PkgPath)
+                        success = false
+                }</span>
+                <span class="cov8" title="1">if len(out.Content) == 0 </span><span class="cov0" title="0">{
+                        // No output. Maybe errors, maybe no directives.
+                        continue</span>
+                }
+                <span class="cov8" title="1">if err := out.Commit(); err == nil </span><span class="cov8" title="1">{
+                        cmd.log.Printf("%s: wrote %s\n", out.PkgPath, out.OutputPath)
+                }</span> else<span class="cov0" title="0"> {
+                        cmd.log.Printf("%s: failed to write %s: %v\n", out.PkgPath, out.OutputPath, err)
+                        success = false
+                }</span>
+        }
+        <span class="cov8" title="1">if !success </span><span class="cov0" title="0">{
+                cmd.log.Println("at least one generate failure")
+                return subcommands.ExitFailure
+        }</span>
+        <span class="cov8" title="1">return subcommands.ExitSuccess</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package vermockgen
+
+import (
+        "log"
+        "strings"
+)
+
+func logErrors(log *log.Logger, errs ...error) <span class="cov8" title="1">{
+        for _, err := range errs </span><span class="cov8" title="1">{
+                log.Println(strings.Replace(err.Error(), "\n", "\n\t", -1))
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package mock
+
+import (
+        "bytes"
+        "context"
+        "errors"
+        "fmt"
+        "go/ast"
+        "go/format"
+        "go/token"
+        "go/types"
+        "os"
+        "path/filepath"
+        "sort"
+        "strconv"
+        "strings"
+
+        "golang.org/x/text/cases"
+        "golang.org/x/text/language"
+        "golang.org/x/tools/go/packages"
+)
+
+// GenerateResult stores the result for a package from a call to Generate.
+type GenerateResult struct {
+        // PkgPath is the package's PkgPath.
+        PkgPath string
+        // OutputPath is the path where the generated output should be written.
+        // May be empty if there were errors.
+        OutputPath string
+        // Content is the gofmt'd source code that was generated. May be nil if
+        // there were errors during generation.
+        Content []byte
+        // Errs is a slice of errors identified during generation.
+        Errs []error
+}
+
+// Commit writes the generated file to disk.
+func (gen GenerateResult) Commit() error <span class="cov8" title="1">{
+        if len(gen.Content) == 0 </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">return os.WriteFile(gen.OutputPath, gen.Content, 0666)</span>
+}
+
+// GenerateOptions holds options for Generate.
+type GenerateOptions struct {
+        // Header will be inserted at the start of each generated file.
+        Header []byte
+
+        // PrefixOutputFile is the prefix of the file name to write the generated
+        // output to. The suffix will be "vermock_gen.go" or "vermock_gen_test.go".
+        PrefixOutputFile string
+
+        // Tags is a list of additional build tags to add to the generated file.
+        Tags string
+
+        // Dir is the directory to run the build system's query tool
+        // that provides information about the packages.
+        // If Dir is empty, the tool is run in the current directory.
+        Dir string
+
+        // Env is the environment to use when invoking the build system's query tool.
+        // If Env is nil, the current environment is used.
+        // As in os/exec's Cmd, only the last value in the slice for
+        // each environment key is used.
+        Env []string
+}
+
+// GenerateOption modifies a GenerateOptions value and be used to configure
+// Generate.
+type GenerateOption func(*GenerateOptions) error
+
+// WithDir sets the directory to run the build system's query tool.
+func WithDir(dir string) GenerateOption <span class="cov8" title="1">{
+        return func(opts *GenerateOptions) error </span><span class="cov8" title="1">{
+                opts.Dir = dir
+                return nil
+        }</span>
+}
+
+// WithWDFallback sets the directory to run the build system's query tool to
+// the current working directory if Dir is empty.
+func WithWDFallback() GenerateOption <span class="cov8" title="1">{
+        return func(opts *GenerateOptions) error </span><span class="cov8" title="1">{
+                if opts.Dir != "" </span><span class="cov8" title="1">{
+                        return nil
+                }</span>
+                <span class="cov8" title="1">wd, err := os.Getwd()
+                if err != nil </span><span class="cov0" title="0">{
+                        err = fmt.Errorf("failed to get working directory: %w", err)
+                        return err
+                }</span>
+                <span class="cov8" title="1">opts.Dir = wd
+                return nil</span>
+        }
+}
+
+// WithPrefixFileName sets the prefix of the file name to write the generated
+// output to. The suffix will be "vermock_gen.go" or "vermock_gen_test.go".
+func WithPrefixFileName(prefix string) GenerateOption <span class="cov8" title="1">{
+        return func(opts *GenerateOptions) error </span><span class="cov8" title="1">{
+                opts.PrefixOutputFile = prefix
+                return nil
+        }</span>
+}
+
+// WithTags sets the build tags to use when generating the mock files.
+func WithTags(tags string) GenerateOption <span class="cov8" title="1">{
+        return func(opts *GenerateOptions) error </span><span class="cov8" title="1">{
+                opts.Tags = tags
+                return nil
+        }</span>
+}
+
+// WithHeader sets the header to insert at the start of each generated file.
+func WithHeader(header []byte) GenerateOption <span class="cov0" title="0">{
+        return func(opts *GenerateOptions) error </span><span class="cov0" title="0">{
+                opts.Header = header
+                return nil
+        }</span>
+}
+
+// WithHeaderFile sets the header to insert at the start of each generated file
+// to the contents of the given file.
+func WithHeaderFile(headerFile string) GenerateOption <span class="cov8" title="1">{
+        return func(opts *GenerateOptions) error </span><span class="cov8" title="1">{
+                if headerFile == "" </span><span class="cov8" title="1">{
+                        return nil
+                }</span>
+                <span class="cov8" title="1">header, err := os.ReadFile(headerFile)
+                if err != nil </span><span class="cov0" title="0">{
+                        err = fmt.Errorf("failed to read header file %q: %w", headerFile, err)
+                        return err
+                }</span>
+                <span class="cov8" title="1">opts.Header = header
+                return nil</span>
+        }
+}
+
+// WithEnv sets the environment to use when invoking the build system's query
+// tool.
+func WithEnv(env []string) GenerateOption <span class="cov8" title="1">{
+        return func(opts *GenerateOptions) error </span><span class="cov8" title="1">{
+                opts.Env = env
+                return nil
+        }</span>
+}
+
+// WithArgs applies each GenerateOption in the given slice.  If any of the
+// GenerateOptions return an error, WithArgs will return the error immediately.
+// The args use the any type to be compatible with the subcommands package.
+func WithArgs(args ...any) GenerateOption <span class="cov8" title="1">{
+        return func(opts *GenerateOptions) (err error) </span><span class="cov8" title="1">{
+                for _, arg := range args </span><span class="cov8" title="1">{
+                        switch arg := arg.(type) </span>{
+                        case GenerateOption:<span class="cov8" title="1">
+                                err = arg(opts)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        err = fmt.Errorf("failed to apply generate option: %w", err)
+                                        return
+                                }</span>
+                        default:<span class="cov0" title="0">
+                                err = fmt.Errorf("unexpected argument type %T", arg)
+                                return</span>
+                        }
+                }
+                <span class="cov8" title="1">return nil</span>
+        }
+}
+
+// Generate generates a code file for each package matching the given patterns.
+// The code file will contain mock implementations for each struct type in any
+// file in the package that has the vermockstub build tag.  As a consequence, the
+// generated files will not be included in the package's build when using the
+// vermockstub build tag.  An implementation for each method of each interface
+// type that the struct type embeds will be generated, unless an implementation
+// already exists elsewhere in the package.
+// The generated files will be named vermock_gen.go, with an optional prefix.
+// The generated files will also include a go:generate comment that can be used
+// to regenerate the file.
+func Generate(ctx context.Context, patterns []string, opts GenerateOptions) ([]GenerateResult, []error) <span class="cov8" title="1">{
+        tags := "-tags=vermockstub"
+        if opts.Tags != "" </span><span class="cov8" title="1">{
+                tags += " " + opts.Tags
+        }</span>
+
+        <span class="cov8" title="1">pkgs, errs := load(ctx, opts.Dir, opts.Env, []string{tags}, patterns)
+        if len(errs) &gt; 0 </span><span class="cov8" title="1">{
+                return nil, errs
+        }</span>
+
+        <span class="cov8" title="1">generated := make([]GenerateResult, len(pkgs))
+        for i, pkg := range pkgs </span><span class="cov8" title="1">{
+                generated[i].PkgPath = pkg.PkgPath
+                outDir, err := detectOutputDir(pkg.GoFiles)
+                if err != nil </span><span class="cov0" title="0">{
+                        generated[i].Errs = append(generated[i].Errs, err)
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">outputFile := opts.PrefixOutputFile + "vermock_gen"
+                if strings.HasSuffix(pkg.Name, "_test") </span><span class="cov8" title="1">{
+                        outputFile += "_test"
+                }</span>
+                <span class="cov8" title="1">outputFile += ".go"
+                generated[i].OutputPath = filepath.Join(outDir, outputFile)
+
+                g := newGen(pkg)
+                findFunctions(g, pkg)
+                errs := generateMocks(g, pkg)
+                if len(errs) &gt; 0 </span><span class="cov0" title="0">{
+                        generated[i].Errs = errs
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">goSrc := g.frame(opts.Tags)
+                if len(opts.Header) &gt; 0 </span><span class="cov8" title="1">{
+                        goSrc = append(opts.Header, goSrc...)
+                }</span>
+                <span class="cov8" title="1">fmtSrc, err := format.Source(goSrc)
+                if err != nil </span><span class="cov0" title="0">{
+                        // This is likely a bug from a poorly generated source file.
+                        // Add an error but also the unformatted source.
+                        generated[i].Errs = append(generated[i].Errs, err)
+                }</span> else<span class="cov8" title="1"> {
+                        goSrc = fmtSrc
+                }</span>
+                <span class="cov8" title="1">generated[i].Content = goSrc</span>
+        }
+
+        <span class="cov8" title="1">return generated, nil</span>
+}
+
+func detectOutputDir(paths []string) (string, error) <span class="cov8" title="1">{
+        if len(paths) == 0 </span><span class="cov0" title="0">{
+                return "", errors.New("no files to derive output directory from")
+        }</span>
+        <span class="cov8" title="1">dir := filepath.Dir(paths[0])
+        for _, p := range paths[1:] </span><span class="cov8" title="1">{
+                if dir2 := filepath.Dir(p); dir2 != dir </span><span class="cov0" title="0">{
+                        return "", fmt.Errorf("found conflicting directories %q and %q", dir, dir2)
+                }</span>
+        }
+        <span class="cov8" title="1">return dir, nil</span>
+}
+
+func isMockStub(syntax *ast.File) bool <span class="cov8" title="1">{
+        for _, group := range syntax.Comments </span><span class="cov8" title="1">{
+                for _, comment := range group.List </span><span class="cov8" title="1">{
+                        if comment.Text == "// +build vermockstub" </span><span class="cov0" title="0">{
+                                return true
+                        }</span>
+                        <span class="cov8" title="1">if strings.HasPrefix(comment.Text, "//go:build vermockstub") </span><span class="cov8" title="1">{
+                                return true
+                        }</span>
+                }
+        }
+        <span class="cov8" title="1">return false</span>
+}
+
+func findFunctions(g *gen, pkg *packages.Package) <span class="cov8" title="1">{
+        pkgName, _ := g.resolvePackageName("github.com/Versent/go-vermock")
+        for _, syntax := range pkg.Syntax </span><span class="cov8" title="1">{
+                for _, decl := range syntax.Decls </span><span class="cov8" title="1">{
+                        funcDecl, ok := g.addFunc(decl)
+                        if !ok </span><span class="cov8" title="1">{
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">if pkgName == "" </span><span class="cov8" title="1">{
+                                // vermock is not imported,
+                                // so there cannot not be any custom functions
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">if funcDecl.Recv != nil || funcDecl.Body == nil </span><span class="cov8" title="1">{
+                                continue</span>
+                        }
+                        // search for calls to vermock.Expect or vermock.ExpectMany
+                        <span class="cov8" title="1">var funcName, structName, methodName string
+                        ast.Inspect(funcDecl.Body, func(node ast.Node) (next bool) </span><span class="cov8" title="1">{
+                                next = true
+                                switch stmt := node.(type) </span>{
+                                case *ast.CallExpr:<span class="cov8" title="1">
+                                        var (
+                                                ok    bool
+                                                index *ast.IndexExpr
+                                                sel   *ast.SelectorExpr
+                                                ident *ast.Ident
+                                                lit   *ast.BasicLit
+                                        )
+                                        if index, ok = stmt.Fun.(*ast.IndexExpr); !ok </span><span class="cov0" title="0">{
+                                                return
+                                        }</span>
+                                        <span class="cov8" title="1">if sel, ok = index.X.(*ast.SelectorExpr); !ok </span><span class="cov0" title="0">{
+                                                return
+                                        }</span>
+                                        <span class="cov8" title="1">if sel.Sel.Name != "Expect" &amp;&amp; sel.Sel.Name != "ExpectMany" </span><span class="cov0" title="0">{
+                                                return
+                                        }</span>
+                                        <span class="cov8" title="1">if ident, ok := sel.X.(*ast.Ident); !ok || ident.Name != pkgName </span><span class="cov8" title="1">{
+                                                return
+                                        }</span>
+                                        <span class="cov8" title="1">funcName = sel.Sel.Name
+                                        if ident, ok = index.Index.(*ast.Ident); !ok </span><span class="cov0" title="0">{
+                                                return
+                                        }</span>
+                                        <span class="cov8" title="1">structName = ident.Name
+                                        if len(stmt.Args) == 0 </span><span class="cov0" title="0">{
+                                                return
+                                        }</span>
+                                        <span class="cov8" title="1">if lit, ok = stmt.Args[0].(*ast.BasicLit); !ok || lit.Kind != token.STRING </span><span class="cov0" title="0">{
+                                                return
+                                        }</span>
+                                        <span class="cov8" title="1">if methodName != "" </span><span class="cov0" title="0">{
+                                                methodName = ""
+                                                return false
+                                        }</span>
+                                        <span class="cov8" title="1">methodName = lit.Value</span>
+                                }
+                                <span class="cov8" title="1">return</span>
+                        })
+                        <span class="cov8" title="1">if methodName == "" </span><span class="cov8" title="1">{
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">specName := fmt.Sprintf("%s[%s](%s)", funcName, structName, methodName)
+                        g.funcs[specName] = struct{}{}</span>
+                }
+        }
+}
+
+func generateMocks(g *gen, pkg *packages.Package) (errs []error) <span class="cov8" title="1">{
+        for _, syntax := range pkg.Syntax </span><span class="cov8" title="1">{
+                if !isMockStub(syntax) </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+
+                // Iterate over all declarations in the file
+                <span class="cov8" title="1">for _, decl := range syntax.Decls </span><span class="cov8" title="1">{
+                        // Process only GenDecl (General Declarations like import, const, type, var)
+                        genDecl, ok := decl.(*ast.GenDecl)
+                        if !ok || genDecl.Tok != token.TYPE </span><span class="cov8" title="1">{
+                                if err := g.addDecl(nil, decl); err != nil </span><span class="cov0" title="0">{
+                                        errs = append(errs, err)
+                                }</span>
+                                <span class="cov8" title="1">continue</span>
+                        }
+
+                        // Iterate over the specs in the GenDecl
+                        <span class="cov8" title="1">for _, spec := range genDecl.Specs </span><span class="cov8" title="1">{
+                                // Process only TypeSpec (Type Declarations)
+                                typeSpec, ok := spec.(*ast.TypeSpec)
+                                if !ok </span><span class="cov0" title="0">{
+                                        continue</span>
+                                }
+
+                                <span class="cov8" title="1">obj := pkg.TypesInfo.ObjectOf(typeSpec.Name)
+
+                                // Process only structs
+                                structType, ok := obj.Type().Underlying().(*types.Struct)
+                                if !ok </span><span class="cov0" title="0">{
+                                        decl := &amp;ast.GenDecl{
+                                                Tok: token.TYPE,
+                                                Specs: []ast.Spec{
+                                                        clone(typeSpec),
+                                                },
+                                        }
+                                        if err := g.addDecl(nil, decl); err != nil </span><span class="cov0" title="0">{
+                                                errs = append(errs, err)
+                                        }</span>
+                                        <span class="cov0" title="0">continue</span>
+                                }
+
+                                <span class="cov8" title="1">mockFields := &amp;ast.FieldList{
+                                        List: []*ast.Field{},
+                                }
+                                mockDecl := &amp;ast.GenDecl{
+                                        Tok: token.TYPE,
+                                        Specs: []ast.Spec{
+                                                &amp;ast.TypeSpec{
+                                                        Doc:     clone(typeSpec.Doc),
+                                                        Comment: clone(typeSpec.Comment),
+                                                        Name:    clone(typeSpec.Name),
+                                                        Type: &amp;ast.StructType{
+                                                                Fields: mockFields,
+                                                        },
+                                                },
+                                        },
+                                }
+
+                                mockSize := pkg.TypesSizes.Sizeof(structType)
+
+                                // Check for embedded interfaces and generate mock methods
+                                for i := 0; i &lt; structType.NumFields(); i++ </span><span class="cov8" title="1">{
+                                        field := structType.Field(i)
+                                        if field.Embedded() </span><span class="cov8" title="1">{
+                                                // Generate:
+                                                //   var _ &lt;ifaceType&gt; = (*&lt;typeSpec.Name&gt;)(nil)
+                                                err := g.addInterfaceAssertion(
+                                                        *clone(&amp;typeSpec.Type.(*ast.StructType).Fields.List[i].Type),
+                                                        clone(typeSpec.Name),
+                                                )
+                                                if err != nil </span><span class="cov0" title="0">{
+                                                        errs = append(errs, err)
+                                                }</span>
+
+                                                <span class="cov8" title="1">ifaceType, ok := field.Type().Underlying().(*types.Interface)
+                                                if ok </span><span class="cov8" title="1">{
+                                                        mockSize -= pkg.TypesSizes.Sizeof(field.Type())
+                                                        if err := generateMockMethods(g, ifaceType, typeSpec.Name.Name); err != nil </span><span class="cov0" title="0">{
+                                                                errs = append(errs, err)
+                                                        }</span>
+                                                        <span class="cov8" title="1">continue</span>
+                                                }
+                                        }
+                                        <span class="cov8" title="1">mockFields.List = append(mockFields.List, clone(typeSpec.Type.(*ast.StructType).Fields.List[i]))</span>
+                                }
+
+                                <span class="cov8" title="1">if mockSize == 0 </span><span class="cov8" title="1">{
+                                        mockFields.List = append(mockFields.List, &amp;ast.Field{
+                                                Names: []*ast.Ident{{Name: "_"}},
+                                                Type:  ast.NewIdent("byte"),
+                                                Comment: &amp;ast.CommentGroup{
+                                                        List: []*ast.Comment{{
+                                                                Text: "// prevent zero-size struct",
+                                                        }},
+                                                },
+                                        })
+                                }</span>
+
+                                // Add the mock struct to the file
+                                <span class="cov8" title="1">err := g.addDecl(typeSpec.Name, mockDecl)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        errs = append(errs, err)
+                                }</span>
+                        }
+                }
+
+                <span class="cov8" title="1">for _, impt := range syntax.Imports </span><span class="cov8" title="1">{
+                        if impt.Name != nil &amp;&amp; impt.Name.Name == "_" </span><span class="cov0" title="0">{
+                                g.anonImports[impt.Path.Value] = true
+                        }</span>
+                }
+        }
+
+        <span class="cov8" title="1">return errs</span>
+}
+
+func generateMockMethods(g *gen, iface *types.Interface, structName string) error <span class="cov8" title="1">{
+        // Iterate through each method in the interface
+        for i := 0; i &lt; iface.NumMethods(); i++ </span><span class="cov8" title="1">{
+                method := iface.Method(i)
+                methodName := method.Name()
+                sig := method.Type().(*types.Signature)
+
+                if err := addExpectFunc(g, "Expect", structName, methodName, sig); err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+                <span class="cov8" title="1">if err := addExpectFunc(g, "ExpectMany", structName, methodName, sig); err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+                <span class="cov8" title="1">if err := addMockMethod(g, structName, methodName, sig); err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func addMockMethod(g *gen, structName, methodName string, sig *types.Signature) (err error) <span class="cov8" title="1">{
+        // Start building the function declaration
+        methDecl := &amp;ast.FuncDecl{
+                Recv: &amp;ast.FieldList{
+                        List: []*ast.Field{
+                                {
+                                        Names: []*ast.Ident{{Name: "m"}},
+                                        Type: &amp;ast.StarExpr{
+                                                X: ast.NewIdent(structName),
+                                        },
+                                },
+                        },
+                },
+                Name: ast.NewIdent(methodName),
+                Type: &amp;ast.FuncType{},
+        }
+
+        if _, ok := g.funcs[g.keyForFunc(methDecl)]; ok </span><span class="cov8" title="1">{
+                // Method already exists
+                return
+        }</span>
+
+        <span class="cov8" title="1">methDecl.Type.Params = fieldList("v", sig.Variadic(), sig.Params())
+        methDecl.Type.Results = fieldList("", false, sig.Results())
+
+        // Create a function body (block statement)
+        methDecl.Body = &amp;ast.BlockStmt{List: []ast.Stmt{}}
+        call := &amp;ast.CallExpr{
+                Fun: &amp;ast.SelectorExpr{
+                        X:   ast.NewIdent(g.resolveImportName("vermock", "github.com/Versent/go-vermock")),
+                        Sel: ast.NewIdent(fmt.Sprintf("Call%d", sig.Results().Len())),
+                },
+                Args: []ast.Expr{
+                        ast.NewIdent("m"),
+                        &amp;ast.BasicLit{Kind: token.STRING, Value: fmt.Sprintf("%q", methodName)},
+                },
+        }
+        forTuple("v", sig.Params(), func(_ int, name string, _ *types.Var) </span><span class="cov8" title="1">{
+                call.Args = append(call.Args, ast.NewIdent(name))
+        }</span>)
+        <span class="cov8" title="1">if sig.Results().Len() &gt; 0 </span><span class="cov8" title="1">{
+                indices := make([]ast.Expr, sig.Results().Len())
+                call.Fun = &amp;ast.IndexListExpr{
+                        X:       call.Fun,
+                        Indices: indices,
+                }
+                for i, field := range methDecl.Type.Results.List </span><span class="cov8" title="1">{
+                        indices[i] = *clone(&amp;field.Type)
+                }</span>
+                <span class="cov8" title="1">methDecl.Body.List = append(methDecl.Body.List, &amp;ast.ReturnStmt{
+                        Results: []ast.Expr{call},
+                })</span>
+        } else<span class="cov8" title="1"> {
+                methDecl.Body.List = append(methDecl.Body.List, &amp;ast.ExprStmt{
+                        X: call,
+                })
+        }</span>
+
+        // Generate the source code for the function
+        <span class="cov8" title="1">return g.addDecl(methDecl.Name, methDecl)</span>
+}
+
+func addExpectFunc(g *gen, funcName, structName, methodName string, sig *types.Signature) error <span class="cov8" title="1">{
+        specName := fmt.Sprintf("%s[%s](%q)", funcName, structName, methodName)
+        if _, ok := g.funcs[specName]; ok </span><span class="cov8" title="1">{
+                // Custom implementation already exists
+                return nil
+        }</span>
+
+        // Disambiguate the function name
+        <span class="cov8" title="1">name := ast.NewIdent(funcName + methodName)
+        if _, ok := g.funcs[name.Name]; ok </span><span class="cov8" title="1">{
+                if token.IsExported(structName) </span><span class="cov0" title="0">{
+                        name = ast.NewIdent(funcName + structName + methodName)
+                }</span> else<span class="cov8" title="1"> {
+                        name = ast.NewIdent(funcName + cases.Title(language.AmericanEnglish, cases.NoLower).String(structName) + methodName)
+                }</span>
+        }
+        <span class="cov8" title="1">if _, ok := g.funcs[name.Name]; ok </span><span class="cov8" title="1">{
+                name = ast.NewIdent(name.Name + "T")
+        }</span>
+        <span class="cov8" title="1">if _, ok := g.funcs[name.Name]; ok </span><span class="cov0" title="0">{
+                return fmt.Errorf("unable to disambiguate function name %q", name.Name)
+        }</span>
+
+        <span class="cov8" title="1">delegateType := &amp;ast.FuncType{
+                Params: &amp;ast.FieldList{
+                        List: []*ast.Field{{
+                                Names: []*ast.Ident{{Name: "_"}},
+                                Type: &amp;ast.SelectorExpr{
+                                        X:   ast.NewIdent(g.resolveImportName("testing", "testing")),
+                                        Sel: ast.NewIdent("TB"),
+                                },
+                        }},
+                },
+        }
+        if funcName == "ExpectMany" </span><span class="cov8" title="1">{
+                delegateType.Params.List = append(delegateType.Params.List, &amp;ast.Field{
+                        Names: []*ast.Ident{{Name: "_"}},
+                        Type: &amp;ast.SelectorExpr{
+                                X:   ast.NewIdent(g.resolveImportName("vermock", "github.com/Versent/go-vermock")),
+                                Sel: ast.NewIdent("CallCount"),
+                        },
+                })
+        }</span>
+        <span class="cov8" title="1">funcDecl := &amp;ast.FuncDecl{
+                Name: name,
+                Type: &amp;ast.FuncType{
+                        Results: &amp;ast.FieldList{
+                                List: []*ast.Field{{
+                                        Type: &amp;ast.FuncType{
+                                                Params: &amp;ast.FieldList{
+                                                        List: []*ast.Field{{
+                                                                Type: &amp;ast.StarExpr{
+                                                                        X: ast.NewIdent(structName),
+                                                                },
+                                                        }},
+                                                },
+                                        },
+                                }},
+                        },
+                        Params: &amp;ast.FieldList{
+                                List: []*ast.Field{{
+                                        Names: []*ast.Ident{{Name: "delegate"}},
+                                        Type:  delegateType,
+                                }},
+                        },
+                },
+                Body: &amp;ast.BlockStmt{List: []ast.Stmt{
+                        &amp;ast.ReturnStmt{
+                                Results: []ast.Expr{&amp;ast.CallExpr{
+                                        Fun: &amp;ast.IndexListExpr{
+                                                X: &amp;ast.SelectorExpr{
+                                                        X:   ast.NewIdent(g.resolveImportName("vermock", "github.com/Versent/go-vermock")),
+                                                        Sel: ast.NewIdent(funcName),
+                                                },
+                                                Indices: []ast.Expr{ast.NewIdent(structName)},
+                                        },
+                                        Args: []ast.Expr{
+                                                &amp;ast.BasicLit{Kind: token.STRING, Value: fmt.Sprintf("%q", methodName)},
+                                                ast.NewIdent("delegate"),
+                                        },
+                                }},
+                        },
+                }},
+        }
+        forTuple("v", sig.Params(), func(_ int, name string, t *types.Var) </span><span class="cov8" title="1">{
+                delegateType.Params.List = append(delegateType.Params.List, &amp;ast.Field{
+                        Names: []*ast.Ident{{Name: name}},
+                        Type:  ast.NewIdent(t.Type().String()),
+                })
+        }</span>)
+        <span class="cov8" title="1">forTuple("", sig.Results(), func(_ int, name string, t *types.Var) </span><span class="cov8" title="1">{
+                field := &amp;ast.Field{
+                        Type: ast.NewIdent(t.Type().String()),
+                }
+                if name != "" </span><span class="cov8" title="1">{
+                        field.Names = []*ast.Ident{{Name: name}}
+                }</span>
+                <span class="cov8" title="1">if delegateType.Results == nil </span><span class="cov8" title="1">{
+                        delegateType.Results = &amp;ast.FieldList{}
+                }</span>
+                <span class="cov8" title="1">delegateType.Results.List = append(delegateType.Results.List, field)</span>
+        })
+
+        <span class="cov8" title="1">g.funcs[specName] = struct{}{}
+
+        // Generate the source code for the function
+        return g.addDecl(funcDecl.Name, funcDecl)</span>
+}
+
+func forTuple(prefix string, tuple *types.Tuple, f func(int, string, *types.Var)) <span class="cov8" title="1">{
+        for i := 0; i &lt; tuple.Len(); i++ </span><span class="cov8" title="1">{
+                param := tuple.At(i)
+
+                name := param.Name()
+                if name == "" &amp;&amp; prefix != "" </span><span class="cov8" title="1">{
+                        name = prefix + strconv.Itoa(i)
+                }</span>
+
+                <span class="cov8" title="1">f(i, name, param)</span>
+        }
+}
+
+// fieldList returns a field list for the given tuple.
+func fieldList(prefix string, variadic bool, tuple *types.Tuple) *ast.FieldList <span class="cov8" title="1">{
+        if tuple == nil </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">fields := make([]*ast.Field, tuple.Len())
+        forTuple(prefix, tuple, func(i int, name string, param *types.Var) </span><span class="cov8" title="1">{
+                fields[i] = &amp;ast.Field{}
+                if variadic &amp;&amp; i == tuple.Len()-1 </span><span class="cov8" title="1">{
+                        fields[i].Type = &amp;ast.Ellipsis{
+                                Elt: ast.NewIdent(param.Type().(*types.Slice).Elem().String()),
+                        }
+                }</span> else<span class="cov8" title="1"> {
+                        fields[i].Type = ast.NewIdent(param.Type().String())
+                }</span>
+
+                <span class="cov8" title="1">if name == "" </span><span class="cov8" title="1">{
+                        return
+                }</span>
+                <span class="cov8" title="1">fields[i].Names = []*ast.Ident{{Name: name}}</span>
+        })
+        <span class="cov8" title="1">return &amp;ast.FieldList{List: fields}</span>
+}
+
+// importInfo holds info about an import.
+type importInfo struct {
+        // name is the identifier that is used in the generated source.
+        name string
+        // differs is true if the import is given an identifier that does not
+        // match the package's identifier.
+        differs bool
+        // copied is true if the import is copied from the spec file
+        copied bool
+}
+
+// gen is the file-wide generator state.
+type gen struct {
+        pkg         *packages.Package
+        buf         bytes.Buffer
+        imports     map[string]importInfo
+        anonImports map[string]bool
+        values      map[ast.Expr]string
+        funcs       map[string]struct{}
+}
+
+func newGen(pkg *packages.Package) *gen <span class="cov8" title="1">{
+        return &amp;gen{
+                pkg:         pkg,
+                anonImports: make(map[string]bool),
+                imports:     make(map[string]importInfo),
+                values:      make(map[ast.Expr]string),
+                funcs:       make(map[string]struct{}),
+        }
+}</span>
+
+func (g *gen) addDecl(name fmt.Stringer, decl ast.Decl) error <span class="cov8" title="1">{
+        if genDecl, ok := decl.(*ast.GenDecl); ok &amp;&amp; genDecl.Tok == token.IMPORT </span><span class="cov8" title="1">{
+                for _, spec := range genDecl.Specs </span><span class="cov8" title="1">{
+                        importSpec := spec.(*ast.ImportSpec)
+                        var name string
+                        if importSpec.Name != nil </span><span class="cov8" title="1">{
+                                name = importSpec.Name.Name
+                        }</span> else<span class="cov0" title="0"> {
+                                var ok bool
+                                name, ok = g.resolvePackageName(importSpec.Path.Value)
+                                if !ok </span><span class="cov0" title="0">{
+                                        continue</span>
+                                }
+                        }
+                        <span class="cov8" title="1">if name != "_" </span><span class="cov8" title="1">{
+                                imp, ok := g.imports[importSpec.Path.Value]
+                                if ok </span><span class="cov0" title="0">{
+                                        imp.copied = true
+                                }</span> else<span class="cov8" title="1"> {
+                                        imp = importInfo{
+                                                name:    name,
+                                                differs: importSpec.Name != nil,
+                                                copied:  true,
+                                        }
+                                }</span>
+                                <span class="cov8" title="1">g.imports[importSpec.Path.Value] = imp</span>
+                        }
+                }
+        }
+        <span class="cov8" title="1">g.addFunc(decl)
+        var buf bytes.Buffer
+        if err := format.Node(&amp;buf, g.pkg.Fset, decl); err != nil </span><span class="cov0" title="0">{
+                if name == nil </span><span class="cov0" title="0">{
+                        name = g.pkg.Fset.Position(decl.Pos())
+                }</span>
+                <span class="cov0" title="0">return fmt.Errorf("%s: error formatting struct: %w", name, err)</span>
+        }
+        <span class="cov8" title="1">g.buf.Write(buf.Bytes())
+        g.buf.WriteString("\n\n") // Add some spacing between decls
+        return nil</span>
+}
+
+func (g *gen) keyForFunc(funcDecl *ast.FuncDecl) (key string) <span class="cov8" title="1">{
+        if funcDecl.Recv == nil </span><span class="cov8" title="1">{
+                return funcDecl.Name.String()
+        }</span> else<span class="cov8" title="1"> if len(funcDecl.Recv.List) == 1 </span><span class="cov8" title="1">{
+                recv := bytes.Buffer{}
+                err := format.Node(&amp;recv, g.pkg.Fset, funcDecl.Recv.List[0].Type)
+                if err != nil </span><span class="cov0" title="0">{
+                        return
+                }</span>
+                <span class="cov8" title="1">return recv.String() + "." + funcDecl.Name.String()</span>
+        }
+        <span class="cov0" title="0">return</span>
+}
+
+func (g *gen) addFunc(decl ast.Decl) (funcDecl *ast.FuncDecl, ok bool) <span class="cov8" title="1">{
+        if funcDecl, ok = decl.(*ast.FuncDecl); ok </span><span class="cov8" title="1">{
+                key := g.keyForFunc(funcDecl)
+                if key == "" </span><span class="cov0" title="0">{
+                        ok = false
+                        return
+                }</span>
+                <span class="cov8" title="1">g.funcs[key] = struct{}{}</span>
+        }
+        <span class="cov8" title="1">return</span>
+}
+
+func (g *gen) resolvePackageName(path string) (string, bool) <span class="cov8" title="1">{
+        for _, pkg := range g.pkg.Imports </span><span class="cov8" title="1">{
+                if pkg.PkgPath == path </span><span class="cov8" title="1">{
+                        return pkg.Name, true
+                }</span>
+        }
+        <span class="cov8" title="1">return "", false</span>
+}
+
+func (g *gen) resolveImportName(name, path string) string <span class="cov8" title="1">{
+        imp, ok := g.imports[fmt.Sprintf("%q", path)]
+        if !ok </span><span class="cov8" title="1">{
+                imp = importInfo{
+                        name:    name,
+                        differs: true,
+                }
+                g.imports[path] = imp
+        }</span>
+        <span class="cov8" title="1">return imp.name</span>
+}
+
+func (g *gen) addInterfaceAssertion(ifaceType, structName ast.Expr) error <span class="cov8" title="1">{
+        varDecl := &amp;ast.GenDecl{
+                Tok: token.VAR,
+                Specs: []ast.Spec{
+                        &amp;ast.ValueSpec{
+                                Names: []*ast.Ident{{Name: "_"}},
+                                Type:  ifaceType,
+                                Values: []ast.Expr{
+                                        &amp;ast.CallExpr{
+                                                Fun: &amp;ast.ParenExpr{
+                                                        X: &amp;ast.StarExpr{
+                                                                X: structName,
+                                                        },
+                                                },
+                                                Args: []ast.Expr{
+                                                        ast.NewIdent("nil"),
+                                                },
+                                        },
+                                },
+                        },
+                },
+        }
+        var buf bytes.Buffer
+        if err := format.Node(&amp;buf, g.pkg.Fset, varDecl); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("%s: error formatting var: %w", ifaceType, err)
+        }</span>
+        <span class="cov8" title="1">g.buf.Write(buf.Bytes())
+        g.buf.WriteString("\n\n") // Add some spacing between decls
+        return nil</span>
+}
+
+// frame bakes the built up source body into an unformatted Go source file.
+func (g *gen) frame(tags string) []byte <span class="cov8" title="1">{
+        if g.buf.Len() == 0 </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">var buf bytes.Buffer
+        if len(tags) &gt; 0 </span><span class="cov8" title="1">{
+                tags = fmt.Sprintf(" gen -tags %q", tags)
+        }</span>
+        <span class="cov8" title="1">buf.WriteString("// Code generated by vermockgen. DO NOT EDIT.\n\n")
+        buf.WriteString("//go:generate go run -mod=mod github.com/Versent/go-vermock/cmd/vermockgen" + tags + "\n")
+        buf.WriteString("//+build !vermockstub\n\n")
+        buf.WriteString("package ")
+        buf.WriteString(g.pkg.Name)
+        buf.WriteString("\n\n")
+        imps := make([]string, 0, len(g.imports))
+        for path, imp := range g.imports </span><span class="cov8" title="1">{
+                if !imp.copied </span><span class="cov8" title="1">{
+                        imps = append(imps, path)
+                }</span>
+        }
+        <span class="cov8" title="1">if len(imps) &gt; 0 </span><span class="cov8" title="1">{
+                buf.WriteString("import (\n")
+                sort.Strings(imps)
+                for _, path := range imps </span><span class="cov8" title="1">{
+                        // Omit the local package identifier if it matches the package name.
+                        info := g.imports[path]
+                        if info.differs </span><span class="cov8" title="1">{
+                                fmt.Fprintf(&amp;buf, "\t%s %q\n", info.name, path)
+                        }</span> else<span class="cov0" title="0"> {
+                                fmt.Fprintf(&amp;buf, "\t%q\n", path)
+                        }</span>
+                }
+                <span class="cov8" title="1">buf.WriteString(")\n\n")</span>
+        }
+        <span class="cov8" title="1">if len(g.anonImports) &gt; 0 </span><span class="cov0" title="0">{
+                buf.WriteString("import (\n")
+                anonImps := make([]string, 0, len(g.anonImports))
+                for path := range g.anonImports </span><span class="cov0" title="0">{
+                        anonImps = append(anonImps, path)
+                }</span>
+                <span class="cov0" title="0">sort.Strings(anonImps)
+
+                for _, path := range anonImps </span><span class="cov0" title="0">{
+                        fmt.Fprintf(&amp;buf, "\t_ %s\n", path)
+                }</span>
+                <span class="cov0" title="0">buf.WriteString(")\n\n")</span>
+        }
+        <span class="cov8" title="1">buf.Write(g.buf.Bytes())
+        return buf.Bytes()</span>
+}
+
+// clone returns a deep copy of v.
+func clone[T any](v *T) *T <span class="cov8" title="1">{
+        if v == nil </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">x := new(T)
+        switch cloned := any(x).(type) </span>{
+        case *[]*ast.Ident:<span class="cov8" title="1">
+                v := any(v).(*[]*ast.Ident)
+                *cloned = make([]*ast.Ident, len(*v))
+                for i, ident := range *v </span><span class="cov8" title="1">{
+                        (*cloned)[i] = clone(ident)
+                }</span>
+        case *ast.Ident:<span class="cov8" title="1">
+                cloned.Name = any(v).(*ast.Ident).Name</span>
+        case *ast.StarExpr:<span class="cov0" title="0">
+                switch x := any(v).(*ast.StarExpr).X.(type) </span>{
+                case *ast.Ident:<span class="cov0" title="0">
+                        cloned.X = clone(x)</span>
+                default:<span class="cov0" title="0">
+                        cloned.X = any(v).(*ast.StarExpr).X</span>
+                }
+        case *ast.Comment:<span class="cov0" title="0">
+                cloned.Text = any(v).(*ast.Comment).Text</span>
+        case *ast.CommentGroup:<span class="cov0" title="0">
+                v := any(v).(*ast.CommentGroup)
+                if v.List == nil </span><span class="cov0" title="0">{
+                        break</span>
+                }
+                <span class="cov0" title="0">cloned.List = make([]*ast.Comment, len(v.List))
+                for i, c := range v.List </span><span class="cov0" title="0">{
+                        cloned.List[i] = clone(c)
+                }</span>
+        case *ast.BasicLit:<span class="cov0" title="0">
+                cloned.Value = any(v).(*ast.BasicLit).Value
+                cloned.Kind = any(v).(*ast.BasicLit).Kind</span>
+        case *[]*ast.Field:<span class="cov0" title="0">
+                v := any(v).(*[]*ast.Field)
+                *cloned = make([]*ast.Field, len(*v))
+                for i, field := range *v </span><span class="cov0" title="0">{
+                        (*cloned)[i] = clone(field)
+                }</span>
+        case *ast.Field:<span class="cov8" title="1">
+                v := any(v).(*ast.Field)
+                cloned.Doc = clone(v.Doc)
+                cloned.Comment = clone(v.Comment)
+                cloned.Tag = clone(v.Tag)
+                cloned.Names = *clone(&amp;v.Names)
+                cloned.Type = *clone(&amp;v.Type)</span>
+        case *ast.FieldList:<span class="cov0" title="0">
+                v := any(v).(*ast.FieldList)
+                cloned.List = *clone(&amp;v.List)</span>
+        case *ast.TypeSpec:<span class="cov0" title="0">
+                v := any(v).(*ast.TypeSpec)
+                cloned.Doc = clone(v.Doc)
+                cloned.Comment = clone(v.Comment)
+                cloned.Name = clone(v.Name)
+                cloned.TypeParams = clone(v.TypeParams)
+                cloned.Type = *clone(&amp;v.Type)</span>
+        default:<span class="cov8" title="1">
+                *x = *v</span>
+        }
+        <span class="cov8" title="1">return x</span>
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package mock
+
+import (
+        "context"
+
+        "golang.org/x/tools/go/packages"
+)
+
+// load typechecks the packages that match the given patterns and
+// includes source for all transitive dependencies. The patterns are
+// defined by the underlying build system. For the go tool, this is
+// described at https://golang.org/cmd/go/#hdr-Package_lists_and_patterns
+//
+// wd is the working directory and env is the set of environment
+// variables to use when loading the packages specified by patterns. If
+// env is nil or empty, the current environment is used.
+// In case of duplicate environment variables, the last one in the list
+// takes precedence.
+func load(ctx context.Context, wd string, env []string, buildflags []string, patterns []string) ([]*packages.Package, []error) <span class="cov8" title="1">{
+        cfg := &amp;packages.Config{
+                Context:    ctx,
+                Mode:       packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports | packages.NeedTypes | packages.NeedTypesSizes | packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedDeps,
+                Dir:        wd,
+                Env:        env,
+                BuildFlags: buildflags,
+                Tests:      true,
+        }
+        escaped := make([]string, len(patterns))
+        for i := range patterns </span><span class="cov8" title="1">{
+                escaped[i] = "pattern=" + patterns[i]
+        }</span>
+        <span class="cov8" title="1">pkgs, err := packages.Load(cfg, escaped...)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, []error{err}
+        }</span>
+        <span class="cov8" title="1">var errs []error
+        for _, p := range pkgs </span><span class="cov8" title="1">{
+                for _, e := range p.Errors </span><span class="cov8" title="1">{
+                        errs = append(errs, e)
+                }</span>
+        }
+        <span class="cov8" title="1">if len(errs) &gt; 0 </span><span class="cov8" title="1">{
+                return nil, errs
+        }</span>
+        <span class="cov8" title="1">return pkgs, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">// Package vermock provides a flexible and functional mocking framework for Go
+// tests.
+package vermock
+
+import (
+        "fmt"
+        "reflect"
+        "sync"
+        "testing"
+)
+
+var (
+        // registry holds the active mock objects.
+        registry = make(map[any]*mock)
+)
+
+// Delegates maps function names to their Delegate implementations.
+type Delegates = map[string]*Delegate
+
+// Option defines a function that configures a mock object.
+type Option[T any] func(*T)
+
+func Options[T any](opts ...Option[T]) Option[T] <span class="cov0" title="0">{
+        return func(key *T) </span><span class="cov0" title="0">{
+                for _, opt := range opts </span><span class="cov0" title="0">{
+                        opt(key)
+                }</span>
+        }
+}
+
+// mock represents a mock object.
+type mock struct {
+        testing.TB
+        sync.Mutex
+        Delegates
+        ordered
+}
+
+// New creates a new mock object of type T and applies the given options.
+// It panics if a mock for a zero-sized type is constructed more than once.
+func New[T any](t testing.TB, opts ...Option[T]) *T <span class="cov8" title="1">{
+        key := new(T)
+        mock := &amp;mock{
+                TB:        t,
+                Delegates: Delegates{},
+        }
+        if _, ok := registry[key]; ok </span><span class="cov8" title="1">{
+                panic(fmt.Sprintf("vermock.New: zero-sized type used to construct more than one mock: %T", key))</span>
+        }
+        <span class="cov8" title="1">registry[key] = mock
+        t.Cleanup(func() </span><span class="cov8" title="1">{
+                delete(registry, key)
+        }</span>)
+        <span class="cov8" title="1">for _, opt := range opts </span><span class="cov8" title="1">{
+                if opt == nil </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">opt(key)</span>
+        }
+        <span class="cov8" title="1">mock.ordinal = 0
+        return key</span>
+}
+
+// Expect registers a function to be called exactly once when a method with the
+// given name is invoked on the mock object.
+// The function signature of fn must match the named method signature,
+// except that the first argument may optionally be a testing.TB or *testing.T.
+// Panics if fn is not a function.
+func Expect[T any](name string, fn any) Option[T] <span class="cov8" title="1">{
+        funcType := reflect.TypeOf(fn)
+        if funcType.Kind() != reflect.Func </span><span class="cov0" title="0">{
+                panic(fmt.Sprintf("vermock.Expect: expected function, got %T", fn))</span>
+        }
+        <span class="cov8" title="1">return func(key *T) </span><span class="cov8" title="1">{
+                mock := registry[key]
+                mock.Helper()
+                delegate := delegateByName(mock, name)
+                if mock.inOrder </span><span class="cov8" title="1">{
+                        mock.ordinal++
+                }</span>
+                <span class="cov8" title="1">delegate.Append(Value{
+                        Value:   reflect.ValueOf(fn),
+                        ordered: mock.ordered,
+                })</span>
+        }
+}
+
+// ExpectMany registers a function to be called at least once for a method with
+// the given name on the mock object.
+// Like Expect, the arguments of fn must match the named method signature and may optionally be
+// preceded by a testing.TB or *testing.T.
+// In addition, the first argument of fn may optionally be of type CallCount, in such cases fn will
+// be passed the total number of times the method has been called (starting at 0).
+// Panics if fn is not a function.
+func ExpectMany[T any](name string, fn any) Option[T] <span class="cov8" title="1">{
+        funcType := reflect.TypeOf(fn)
+        if funcType.Kind() != reflect.Func </span><span class="cov0" title="0">{
+                panic(fmt.Sprintf("vermock.ExpectMany: expected function, got %T", fn))</span>
+        }
+        <span class="cov8" title="1">return func(key *T) </span><span class="cov8" title="1">{
+                mock := registry[key]
+                mock.Helper()
+                if mock.inOrder </span><span class="cov0" title="0">{
+                        mock.ordinal++
+                }</span>
+                <span class="cov8" title="1">delegateByName(mock, name).Append(multi{
+                        Value:   reflect.ValueOf(fn),
+                        ordered: mock.ordered,
+                })</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package vermock
+
+type ordered struct {
+        inOrder bool
+        ordinal uint
+}
+
+func orderedOption[T any](inOrder bool, options []Option[T]) Option[T] <span class="cov8" title="1">{
+        return func(key *T) </span><span class="cov8" title="1">{
+                mock := registry[key]
+                defer func(restore bool) </span><span class="cov8" title="1">{
+                        mock.inOrder = restore
+                }</span>(mock.inOrder)
+                <span class="cov8" title="1">mock.inOrder = inOrder
+                for _, option := range options </span><span class="cov8" title="1">{
+                        option(key)
+                }</span>
+        }
+}
+
+func ExpectInOrder[T any](options ...Option[T]) Option[T] <span class="cov8" title="1">{
+        return orderedOption(true, options)
+}</span>
+
+func ExpectAnyOrder[T any](options ...Option[T]) Option[T] <span class="cov0" title="0">{
+        return orderedOption(false, options)
+}</span>
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
